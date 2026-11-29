@@ -1,0 +1,38 @@
+# 构建与发布
+
+## 前置条件
+
+- Windows 10/11 x64； Visual Studio 2022 或 .NET 8 SDK（Windows 桌面工作负载）。
+- 仓库包含 src/MGRemote.App/libs/MSTSCLib.dll（预生成 interop）；若需重新生成，运行 tools/gen-mstsclib-interop.ps1。
+
+## 构建
+
+在仓库根目录执行（确认没有 MGRemote.exe 正在运行）：
+
+```bash
+dotnet build MGRemote.sln -c Release
+dotnet test tests/MGRemote.Core.Tests -c Release
+```
+
+## 发布
+
+```bash
+dotnet publish src/MGRemote.App/MGRemote.App.csproj -c Release -r win-x64 --self-contained -o publish/MGRemote-win-x64
+```
+
+带 `--self-contained` 发布出来的目录包含 MGRemote.exe、MGRemote.dll、MSTSCLib.dll 及全部 .NET 运行时文件，xcopy 即可部署，不需要目标机器装 .NET。
+
+去掉 `--self-contained` 就是框架依赖发布：目录只有 8 个文件约 1.2 MB（MGRemote.exe、MGRemote.dll、MGRemote.deps.json、MGRemote.runtimeconfig.json、MSTSCLib.dll 等），MGRemote.runtimeconfig.json 要求 Microsoft.NETCore.App 8.0.0 + Microsoft.WindowsDesktop.App 8.0.0，目标机器必须先装 .NET 8 桌面运行时。交付前按上面的命令 publish 成自包含版即可开箱即用。
+
+## 发布版冒烟
+
+```bash
+cd publish/MGRemote-win-x64
+MGRemote.exe --ui-smoke --host HOST --port 3389 --user USER --pass PASS --resolution fit --scale 100 --screenshot SCREENSHOT.png --exit-after 180000
+```
+
+看到日志 UI_SMOKE_OK 即通过。窗口行为取证另需 MGREMOTE_CONN_DEBUG=1，见 docs/testing.md。`--resolution`、`--width`、`--height` 只被接受不生效，留着是为了旧脚本能跑。
+
+## 仓库打包
+
+tools/pack-repo.ps1 生成一份仅含源码/文档/必需脚本的干净副本（排除 publish/、bin/、obj/），用于交付或归档。

@@ -1,0 +1,16 @@
+# Build caches
+**/bin/
+**/obj/
+.vs/
+
+# Publish output
+publish/
+
+# Forensic artifacts (screenshots / logs / probes; never committed)
+artifacts/
+
+# Local state backups
+*.user
+*.suo
+*.bak
+connections.json.bak*
