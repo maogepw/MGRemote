@@ -116,6 +116,24 @@ public sealed class ConnectionStore
         return list;
     }
 
+    /// <summary>
+    /// 只改一条卡片的若干字段：先重新读盘、改、再存。绝不拿调用方手里的旧快照整条替换——
+    /// 旧快照会把别处刚写下的新内容覆盖掉。实测过的坑：窗口关闭时刚存下用户拖出来的尺寸
+    /// （MainWindow 的 WindowClosed 处理器），随后缩放校验结束又用打开时那份旧 profile
+    /// 整条 Upsert 一次，磁盘上的新几何被旧值盖了回去（app-20261129.log 13:44:41 那条）。
+    /// id 不存在（卡片被删）时什么都不做，不复活它。
+    /// </summary>
+    public List<ConnectionProfile> Update(string id, Action<ConnectionProfile> mutate)
+    {
+        var list = Load();
+        var p = list.Find(x => x.Id == id);
+        if (p is null) return list;
+        mutate(p);
+        p.UpdatedUtc = DateTime.UtcNow;
+        Save(list);
+        return list;
+    }
+
     public List<ConnectionProfile> Delete(string id)
     {
         var list = Load();

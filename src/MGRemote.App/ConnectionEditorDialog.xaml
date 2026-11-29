@@ -163,34 +163,23 @@
                             <RowDefinition Height="40"/>
                             <RowDefinition Height="40"/>
                             <RowDefinition Height="40"/>
-                            <RowDefinition Height="40"/>
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="*"/>
                         </Grid.RowDefinitions>
 
-                        <TextBlock Grid.Row="0" Grid.ColumnSpan="2" Text="远程桌面的显示尺寸与缩放"
+                        <TextBlock Grid.Row="0" Grid.ColumnSpan="2" Text="远程桌面的显示尺寸"
                                    Style="{StaticResource SectionHint}"/>
 
                         <TextBlock Grid.Row="1" Text="分辨率" Style="{StaticResource FieldLabel}"/>
                         <TextBlock Grid.Row="1" Grid.Column="1" Text="自适应窗口尺寸（画面跟随窗口）" Foreground="{StaticResource Text1}" VerticalAlignment="Center"/>
 
-                        <!-- 标签必须和缩放下拉框同一行：原先写在 Row=3，而 Row=3 已被下面的全屏复选框跨列占用，两处文字叠在一起 -->
-                        <TextBlock Grid.Row="2" Text="缩放比例" Style="{StaticResource FieldLabel}"/>
-                        <ComboBox x:Name="CmbScale" Grid.Row="2" Grid.Column="1" Width="200" HorizontalAlignment="Left" VerticalAlignment="Center">
-                            <ComboBoxItem Content="100%"/>
-                            <ComboBoxItem Content="125%"/>
-                            <ComboBoxItem Content="150%"/>
-                            <ComboBoxItem Content="175%"/>
-                            <ComboBoxItem Content="200%"/>
-                        </ComboBox>
-
-                        <CheckBox x:Name="ChkFullScreen" Grid.Row="3" Grid.ColumnSpan="2"
+                        <CheckBox x:Name="ChkFullScreen" Grid.Row="2" Grid.ColumnSpan="2"
                                   Content="连接时全屏（铺满所在显示器，退出全屏用标签条的全屏按钮）"/>
-                        <CheckBox x:Name="ChkSmartSizing" Grid.Row="4" Grid.ColumnSpan="2"
+                        <CheckBox x:Name="ChkSmartSizing" Grid.Row="3" Grid.ColumnSpan="2"
                                   Content="远端画面拉伸填满窗口（支持该特性的服务器免重连跟随窗口）" IsChecked="True"/>
-                        <TextBlock x:Name="LblScaleNote" Grid.Row="5" Grid.ColumnSpan="2" TextWrapping="Wrap"
+                        <TextBlock x:Name="LblScaleNote" Grid.Row="4" Grid.ColumnSpan="2" TextWrapping="Wrap"
                                    Foreground="{StaticResource Text2}" FontSize="11" VerticalAlignment="Center"
-                                   Text="说明：缩放是服务端缩放（登录完成后生效，改窗口尺寸时保持同一缩放）；经代理连接时按设计不校验服务器证书（证书名与实际主机不匹配）。"/>
+                                   Text="说明：缩放比默认跟随本机显示缩放（在「高级」页可改）；经代理连接时按设计不校验服务器证书（证书名与实际主机不匹配）。"/>
                     </Grid>
                 </Border>
             </TabItem>
@@ -258,7 +247,11 @@
                         <TextBlock Grid.Row="5" Text="代理密码" Style="{StaticResource FieldLabel}"/>
                         <PasswordBox x:Name="TxtProxyPass" Grid.Row="5" Grid.Column="1" IsEnabled="False"/>
 
-                        <TextBlock Grid.Row="6" Text="示例：clash 混合端口 127.0.0.1 : 7890（HTTP 与 SOCKS5 通用）"
+                        <!-- 默认值来自 Clash 的混合端口：HTTP 与 SOCKS5 通用，改模式就能直接连，
+                             省掉每次手填地址端口（用户 m05904 的要求）。ColumnSpan 必须给满，
+                             否则这一段在 104px 的标签列里被裁成「示例：clash 混合端」。 -->
+                        <TextBlock Grid.Row="6" Grid.ColumnSpan="2" TextWrapping="Wrap"
+                                   Text="默认已填好本机 Clash 混合端口 127.0.0.1 : 7890（HTTP 与 SOCKS5 通用）。要把这张卡走代理，把上面的模式改成 HTTP CONNECT / SOCKS5 即可；地址端口可随时改。"
                                    Foreground="{StaticResource Text2}" FontSize="11" Opacity="0.8" VerticalAlignment="Bottom"/>
                     </Grid>
                 </Border>
@@ -281,6 +274,24 @@
                         <CheckBox x:Name="ChkVerifyCert" Content="校验服务器证书（默认不校验，避免自签名证书弹框）"/>
                         <CheckBox x:Name="ChkBitmapCache" Content="启用位图缓存" IsChecked="True"/>
                         <CheckBox x:Name="ChkAutoReconnect" Content="启用自动重连" IsChecked="True"/>
+
+                        <Border Height="1" Background="{StaticResource Stroke}" Margin="0,12,0,8"/>
+
+                        <TextBlock Text="画面缩放比例（元素缩放，1Remote 同款：默认跟随本机显示缩放）"
+                                   Foreground="{StaticResource Text1}" FontSize="12" Margin="0,0,0,6"/>
+                        <StackPanel Orientation="Horizontal">
+                            <ComboBox x:Name="CmbScale" Width="240">
+                                <ComboBoxItem Content="跟随本机（推荐）"/>
+                                <ComboBoxItem Content="100%"/>
+                                <ComboBoxItem Content="125%"/>
+                                <ComboBoxItem Content="150%"/>
+                                <ComboBoxItem Content="175%"/>
+                                <ComboBoxItem Content="200%"/>
+                            </ComboBox>
+                        </StackPanel>
+                        <TextBlock x:Name="LblScaleDetail" TextWrapping="Wrap" Margin="0,6,0,0"
+                                   Foreground="{StaticResource Text2}" FontSize="11"
+                                   Text="说明：远端元素按这个比例出图（服务端缩放，登录完成后生效；改窗口尺寸时保持同一比例）。"/>
                     </StackPanel>
                 </Border>
             </TabItem>

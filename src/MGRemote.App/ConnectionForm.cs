@@ -1025,7 +1025,7 @@ public sealed class ConnectionForm : Form
         var g = _profile.Window;
         if (g is { IsUsable: true } && OnSomeScreen(g))
         {
-            Bounds = new System.Drawing.Rectangle(g.X, g.Y, g.Width, g.Height);
+            Bounds = FitOnScreen(new System.Drawing.Rectangle(g.X, g.Y, g.Width, g.Height));
             if (g.Maximized) WindowState = FormWindowState.Maximized;
             AppLog.Write("CONN_GEOMETRY_RESTORE",
                 $"{ConnectionId} {g.Width}x{g.Height}@{g.X},{g.Y} max={g.Maximized}");
@@ -1035,12 +1035,48 @@ public sealed class ConnectionForm : Form
         AppLog.Write("CONN_GEOMETRY_DEFAULT", $"{ConnectionId} saved={(g is null ? "none" : $"{g.Width}x{g.Height}@{g.X},{g.Y}")}");
     }
 
-    /// <summary>窗口左上角是否落在某个显示器的范围内（标签条在左上角，这一点能保证窗口可达）。</summary>
+    /// <summary>
+    /// 保存的几何是否还能用：判据是「窗口顶部那 34px 标签条有足够一段落在某个显示器里」——
+    /// 抓住了标签条就能把窗口拖回来。早期写法要求「窗口左上角点必须在屏内」，用户把窗口往左
+    /// 拖出去一点（实测 x=-180）整条几何就被判不可用、退回默认 1100x720，白丢了他刚拖出来的位置。
+    /// </summary>
     private static bool OnSomeScreen(WindowGeometry g)
     {
+        var strip = new System.Drawing.Rectangle(g.X, g.Y, g.Width, StripHeight);
         foreach (var s in System.Windows.Forms.Screen.AllScreens)
-            if (s.Bounds.Contains(g.X, g.Y)) return true;
+        {
+            var i = System.Drawing.Rectangle.Intersect(s.Bounds, strip);
+            if (i.Width >= 120 && i.Height >= StripHeight / 2) return true;
+        }
         return false;
+    }
+
+    /// <summary>
+    /// 把保存的矩形夹回显示器范围：换了更小的屏 / 拔了副屏之后，旧尺寸可能比当前桌面还大，
+    /// 或者窗口底部沉到任务栏下面。只夹尺寸的越界，位置尽量保留用户原来的选择。
+    /// </summary>
+    private static System.Drawing.Rectangle FitOnScreen(System.Drawing.Rectangle r)
+    {
+        var strip = new System.Drawing.Rectangle(r.X, r.Y, r.Width, StripHeight);
+        System.Windows.Forms.Screen? best = null;
+        int bestArea = 0;
+        foreach (var s in System.Windows.Forms.Screen.AllScreens)
+        {
+            var i = System.Drawing.Rectangle.Intersect(s.Bounds, strip);
+            int area = Math.Max(0, i.Width) * Math.Max(0, i.Height);
+            if (area > bestArea) { bestArea = area; best = s; }
+        }
+        if (best is null) return r;
+        var wa = best.WorkingArea;
+        r.Width = Math.Min(r.Width, wa.Width);
+        r.Height = Math.Min(r.Height, wa.Height);
+        // 标签条必须整条留在工作区里，否则用户抓不到窗口（左/右边可以出屏，那是常见用法）。
+        r.Y = Math.Clamp(r.Y, wa.Top, Math.Max(wa.Top, wa.Bottom - StripHeight));
+        // 高度按夹好的 Y 再收一次：原来能放下、现在屏幕矮了，底边会沉到任务栏后面。
+        if (r.Bottom > wa.Bottom) r.Height = Math.Max(240, wa.Bottom - r.Y);
+        if (r.Right < wa.Left + 120) r.X = wa.Left + 120 - r.Width;
+        if (r.X > wa.Right - 120) r.X = wa.Right - 120;
+        return r;
     }
 
     /// <summary>
@@ -1051,7 +1087,10 @@ public sealed class ConnectionForm : Form
     private WindowGeometry CaptureGeometry()
     {
         var b = _fullscreen ? _preFullscreenBounds ?? RestoreBounds : RestoreBounds;
-        if (!_fullscreen && IsHandleCreated && GetWindowRect(Handle, out var osr))
+        // 普通态才用 OS 矩形（GetWindowRect 拿到的是用户拖出来的真实外框，RestoreBounds 有时会是
+        // 0 或滞后一拍）。最大化态必须用 RestoreBounds：窗口已铺满工作区，GetWindowRect 给的是
+        // 最大化矩形，存下去下次「还原」就成了一个和最大化一样大的普通窗口。
+        if (!_fullscreen && WindowState != FormWindowState.Maximized && IsHandleCreated && GetWindowRect(Handle, out var osr))
             b = System.Drawing.Rectangle.FromLTRB(osr.left, osr.top, osr.right, osr.bottom); // 以 OS 矩形为准
         return new WindowGeometry
         {
@@ -1419,7 +1458,7 @@ public sealed class ConnectionForm : Form
         _scaleBandLast = -1;
         _scaleProbeSize = System.Drawing.Size.Empty;
         _scaleRequested = _session?.ScalePercent ?? _profile.EffectiveScalePercent; // 连接前真正协商出去的值
-        _scaleHintFrom = _profile.ScalePercent;
+        _scaleHintFrom = _profile.ConfiguredScalePercent; // 跟随本机时提示里显示的是本机实际比例，不是 0
         _scaleBand100 = _profile.LearnedScaleBand100;
         _scaleSizeWarned = false;
         _scaleRefitDuringCheck = false;
@@ -1482,11 +1521,11 @@ public sealed class ConnectionForm : Form
             {
                 _scaleGrace++;
                 AppLog.Write("RDP_SCALE_WAIT_SETTLE",
-                    $"{ConnectionId} 会话 {sessW}x{sessH} 期望 {ctrl.Width}x{ctrl.Height}（控件×缩放比）正在重排（拖边/改分辨率在途），宽限 {_scaleGrace}/{ScaleGraceTicks} 轮，不计校验预算");
+                    $"{ConnectionId} 会话 {sessW}x{sessH} 期望 {ctrl.Width}x{ctrl.Height}（控件像素）正在重排（拖边/改分辨率在途），宽限 {_scaleGrace}/{ScaleGraceTicks} 轮，不计校验预算");
             }
             else
             {
-                AppLog.Write("RDP_SCALE_WAIT_FIT", $"{ConnectionId} 会话 {sessW}x{sessH} 期望 {ctrl.Width}x{ctrl.Height}（控件×缩放比）还没对齐，等下一轮");
+                AppLog.Write("RDP_SCALE_WAIT_FIT", $"{ConnectionId} 会话 {sessW}x{sessH} 期望 {ctrl.Width}x{ctrl.Height}（控件像素）还没对齐，等下一轮");
             }
             return;
         }
@@ -1555,7 +1594,7 @@ public sealed class ConnectionForm : Form
         int scale = _scaleRequested;
         var ctrl = TargetSize();
         AppLog.Write("RDP_SCALE_MEASURE",
-            $"{ConnectionId} scale={scale}% band={band} band100={_scaleBand100} ctrl={ctrl.Width}x{ctrl.Height} 卡片={_profile.ScalePercent}%");
+            $"{ConnectionId} scale={scale}% band={band} band100={_scaleBand100} ctrl={ctrl.Width}x{ctrl.Height} 卡片={RdpSession.ScaleText(_profile.ScalePercent)}");
 
         if (scale == 100)
         {
@@ -1578,11 +1617,18 @@ public sealed class ConnectionForm : Form
             return;
         }
 
+        // 卡片是「跟随本机」时不许把结论写进 LearnedScalePercent：换显示器/换电脑后那台机器的结论
+        // 会把本机缩放比盖掉（用户要的就是「永远跟我这台机器走」）。
+        bool follow = _profile.ScalePercent <= 0;
+
         if (MGRemote.Core.Models.ScalePlanner.IsGrowth(band, _scaleBand100, scale))
         {
-            _profile.LearnedScalePercent = scale;
-            _profile.LearnedScaleBand = band;
-            SaveLearnedScale();
+            if (!follow)
+            {
+                _profile.LearnedScalePercent = scale;
+                _profile.LearnedScaleBand = band;
+                SaveLearnedScale();
+            }
             AppLog.Write("RDP_SCALE_OK",
                 $"{ConnectionId} scale={scale}% band={band} @控件 {ctrl.Width}x{ctrl.Height} band100={_scaleBand100} 服务器确实按这个缩放出图，已记进卡片");
             if (scale != _scaleHintFrom) SetScaleHint(scale);
@@ -1597,6 +1643,16 @@ public sealed class ConnectionForm : Form
             AppLog.Write("RDP_SCALE_DEFER_REFIT",
                 $"{ConnectionId} scale={scale}% band={band} band100={_scaleBand100} @控件 {ctrl.Width}x{ctrl.Height} 校验期间画面被重排过（拖边/改分辨率），横带没长高不能算数 → 本次不改卡片（缩放保持 {scale}%）");
             SetScaleHint("缩放 " + scale + "% 量到 " + band + "px（100% 基准 " + _scaleBand100 + "px）：校验期间窗口重排过，这次不下结论，断开重连一次就能判定");
+            return;
+        }
+
+        if (follow)
+        {
+            // 跟随本机：本机 150% 但服务器不按它出图，只提示，不抬档也不记 Ignored
+            //（下次换台认缩放的服务器自然就对了）。
+            AppLog.Write("RDP_SCALE_FOLLOW_UNSUPPORTED",
+                $"{ConnectionId} 跟随本机 {scale}% band={band} @控件 {ctrl.Width}x{ctrl.Height} band100={_scaleBand100} → 这台服务器没按本机比例出图，画面仍是 100%");
+            SetScaleHint("本机缩放 " + scale + "% 这台服务器不按它出图，画面按 100% 显示");
             return;
         }
 
@@ -1633,7 +1689,17 @@ public sealed class ConnectionForm : Form
     {
         try
         {
-            new MGRemote.Core.Storage.ConnectionStore().Upsert(_profile);
+            // 只回写这四个学到的字段，绝不整条 Upsert(_profile)：_profile 是打开窗口那一刻的快照，
+            // 里面的 Window 是旧几何。整条写回会把用户刚拖出来的尺寸/位置覆盖掉（11-29 13:44
+            // 实测：先 PERSISTED 2983x1916，随后缩放校验结束又写回 2092x1480）。
+            var learned = _profile;
+            new MGRemote.Core.Storage.ConnectionStore().Update(ConnectionId, p =>
+            {
+                p.LearnedScalePercent = learned.LearnedScalePercent;
+                p.LearnedScaleBand = learned.LearnedScaleBand;
+                p.LearnedScaleBand100 = learned.LearnedScaleBand100;
+                p.LearnedScaleBand100Size = learned.LearnedScaleBand100Size;
+            });
             AppLog.Write("RDP_SCALE_LEARNED_SAVED",
                 $"{ConnectionId} learned={_profile.LearnedScalePercent}% band={_profile.LearnedScaleBand} band100={_profile.LearnedScaleBand100}");
         }
@@ -1782,16 +1848,19 @@ public sealed class ConnectionForm : Form
     {
         try
         {
+            // 卡片缩放比 = 0 时是「跟随本机」（1Remote 同款）：连接前探测使用者电脑的主屏缩放比填进卡片克隆，
+            // 换显示器/换电脑自动跟着变，卡片里只存「跟随」这个意图。
+            _profile.SystemScalePercent = Services.ScreenScale.SystemPercent;
             // 缩放档位没有基准就判不了（只能落回 RDP_SCALE_NO_BASELINE）。11-29 定的流程：这种卡片第一次连
             // 先按 100% 连一腿把基准量下来，紧接着自动重连回用户要的档位——用户不用手动改档位连两次。
             bool calib = !_calibTried && MGRemote.Core.Models.ScalePlanner.NeedsBaselineFirst(
-                _profile.ScalePercent, _profile.LearnedScalePercent, _profile.LearnedScaleBand100);
+                _profile.ConfiguredScalePercent, _profile.LearnedScalePercent, _profile.LearnedScaleBand100);
             _calibTo = calib ? _profile.EffectiveScalePercent : 0;
             if (calib)
             {
                 _calibTried = true; // 先记上：连接异常也要能看出来是校准腿失败了，不是没跑过
                 AppLog.Write("RDP_SCALE_CALIBRATE_FIRST",
-                    $"{ConnectionId} card={_profile.ScalePercent}% 这台服务器还没有 100% 基准 → 先按 100% 连一腿量基准，完了自动回来连 {_calibTo}%");
+                    $"{ConnectionId} card={RdpSession.ScaleText(_profile.ScalePercent)} 这台服务器还没有 100% 基准 → 先按 100% 连一腿量基准，完了自动回来连 {_calibTo}%");
                 SetScaleHint("先按 100% 连一次测这台服务器的基准，随后自动按 " + _calibTo + "% 重连");
             }
             _session.Apply(_profile, calib ? 100 : 0);

@@ -28,6 +28,61 @@ public class ScalePlannerTests
     }
 
     [Fact]
+    public void Follow_System_Ignores_Learned_And_Uses_Local_Scale()
+    {
+        // 卡片留空（0 = 跟随本机）：EffectiveScalePercent 必须等于本机探测值，
+        // 绝不能被 LearnedScalePercent 盖掉——否则把卡片拷到另一台机器就沿用了旧机器的结论。
+        var p = new ConnectionProfile { SystemScalePercent = 150, LearnedScalePercent = 175 };
+        Assert.Equal(ScalePlanner.ScaleFollowSystem, p.ScalePercent);
+        Assert.Equal(150, p.ConfiguredScalePercent);
+        Assert.Equal(150, p.EffectiveScalePercent);
+
+        p.SystemScalePercent = 0; // 探测失败（0）→ 夹到 100%，不是 0%，避免协商时传非法值
+        Assert.Equal(100, p.ConfiguredScalePercent);
+        Assert.Equal(100, p.EffectiveScalePercent);
+
+        p.SystemScalePercent = 144; // 144DPI 之外的比例（125% 档）也要原样用，不许被 NearestStep 拉走
+        Assert.Equal(144, p.ConfiguredScalePercent);
+    }
+
+    [Fact]
+    public void Fixed_Scale_On_The_Card_Still_Wins_Over_Local_Scale()
+    {
+        var p = new ConnectionProfile { ScalePercent = 125, SystemScalePercent = 150, LearnedScalePercent = 0 };
+        Assert.Equal(125, p.ConfiguredScalePercent);
+        Assert.Equal(125, p.EffectiveScalePercent);
+        p.LearnedScalePercent = 150;
+        Assert.Equal(150, p.EffectiveScalePercent);
+    }
+
+    [Fact]
+    public void Clone_And_Json_Keep_Scale_And_Do_Not_Persist_System_Scale()
+    {
+        var p = new ConnectionProfile { Name = "跟随本机", ScalePercent = ScalePlanner.ScaleFollowSystem, SystemScalePercent = 150 };
+        Assert.Equal(150, p.Clone().SystemScalePercent);
+
+        using var dir = new TempDir();
+        var store = new ConnectionStore(dir.Path);
+        store.Upsert(p);
+        var loaded = store.Load()[0];
+        Assert.Equal(ScalePlanner.ScaleFollowSystem, loaded.ScalePercent); // 0 必须原样存回来，不能变成 100
+        Assert.Equal(0, loaded.SystemScalePercent);                        // [JsonIgnore]：本机探测值不落盘
+        Assert.Equal(100, loaded.ConfiguredScalePercent);                  // 未赋值前先按 100 兜底
+        loaded.SystemScalePercent = 150;
+        Assert.Equal(150, loaded.EffectiveScalePercent);                   // 运行时填上就跟着走
+    }
+
+    [Fact]
+    public void ClampPercent_Keeps_Only_100_To_500()
+    {
+        Assert.Equal(100, ScalePlanner.ClampPercent(0));
+        Assert.Equal(100, ScalePlanner.ClampPercent(99));
+        Assert.Equal(125, ScalePlanner.ClampPercent(125));
+        Assert.Equal(500, ScalePlanner.ClampPercent(500));
+        Assert.Equal(500, ScalePlanner.ClampPercent(900));
+    }
+
+    [Fact]
     public void NearestStep_Maps_To_Mstscax_Legal_Steps()
     {
         // MS-RDPBCGR 2.2.1.3：deviceScaleFactor 只有 100/140/180 时 desktopScaleFactor 才不被忽略

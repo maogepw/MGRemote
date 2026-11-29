@@ -2,7 +2,7 @@
 
 ## 单元测试
 
-`dotnet test tests/MGRemote.Core.Tests -c Release`：30/30 通过（代理桥、缩放策略、存储往返）。
+`dotnet test tests/MGRemote.Core.Tests -c Release`：36/36 通过（代理桥、缩放策略、存储往返）。缩放策略一组覆盖「跟随本机忽略已学到档位」「卡片固定档位优先于本机」「跟随本机克隆不把本机值写进 JSON」「ClampPercent 夹 100–500」；存储一组覆盖「Update 只改目标字段、不覆盖刚写入的几何」「删卡后 Update 不复活」「WindowGeometry.IsUsable 不落盘」。
 
 ## 命令行验收模式
 
@@ -19,6 +19,9 @@
   - MGREMOTE_CONN_MAXIMIZE=1：最大化/还原探针。
   - MGREMOTE_CONN_MOVE=1：标签条拖动探针。
   - MGREMOTE_CONN_CLICK_CAPTION=1：点自绘标签条上的按钮（CONN_CLICK_CAPTION、CONN_CAPTION_BTN）。
+  - MGREMOTE_UI_SMOKE_HOLD=1：连上并截图后不断开，窗口留着给外部探针/人工取证（配合 WM_CLOSE 收场，别 Kill）。
+  - MGREMOTE_CALIB_SETTLE_MS=<ms>：覆盖自动校准腿断开到第二腿连接之间的等待（默认 8000，见 docs/known-issues.md）。
+  - MGREMOTE_EDITOR_SHOT=<png 路径>、MGREMOTE_EDITOR_SHOT_TAB=<0..4>：首帧后自动打开新建连接编辑器、切到指定页并截图退出。
 
 ## 回归矩阵
 
@@ -33,4 +36,4 @@
 
 ## 像素复核
 
-截图复核画面铺满客户区、无连续灰带、窗口顶边无异常色带；顶边的合格形态是「2px DWM 描边之后紧跟标签条底色 (247,248,250)」，不得出现整行纯白（那是 WM_NCCALCSIZE 未生效的表现）；顶边判读时 Y 必须取同一次 `CONN_LAYOUT_DBG` 的 `win=` 顶边（窗口每轮会移动几像素，沿用旧 Y 会错位）。截图与日志存临时目录，复跑 smoke 即可再生成，不入库。
+截图复核画面铺满客户区、无连续灰带、窗口顶边无异常色带；缩放相关还要看「远端任务栏横带高」是否随档位变（150% 时 57~59px、100% 时 37~39px，同一台服务器同一控件尺寸下比），横带不变就是元素缩放被服务器丢了；顶边的合格形态是「2px DWM 描边之后紧跟标签条底色 (247,248,250)」，不得出现整行纯白（那是 WM_NCCALCSIZE 未生效的表现）；顶边判读时 Y 必须取同一次 `CONN_LAYOUT_DBG` 的 `win=` 顶边（窗口每轮会移动几像素，沿用旧 Y 会错位）。截图与日志存临时目录，复跑 smoke 即可再生成，不入库。

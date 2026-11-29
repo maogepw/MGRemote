@@ -92,6 +92,63 @@ public class ConnectionStoreTests
         Assert.Null(store.Load().First(x => x.Name == "C").Window);
     }
 
+    /// <summary>
+    /// 只改指定字段的写法（ConnectionStore.Update）：不许拿调用方手里的旧快照整条替换。
+    /// 真实坑：连接窗口关闭时刚存下用户拖出来的窗口尺寸，随后缩放校验结束又用打开窗口那一刻的
+    /// 旧 profile 整条 Upsert，磁盘上的新几何被盖回旧值（用户要求「记住窗口大小位置」就是这么失效的）。
+    /// </summary>
+    [Fact]
+    public void Update_Changes_Only_Target_Fields_And_Keeps_Freshly_Written_Geometry()
+    {
+        using var dir = new TempDir();
+        var store = new ConnectionStore(dir.Path);
+
+        var profile = Sample();
+        store.Upsert(profile);
+
+        // 另一条路径（窗口关闭）先写下用户拖出来的尺寸
+        store.Update(profile.Id, p => p.Window = new WindowGeometry { X = 10, Y = 20, Width = 1600, Height = 1000 });
+
+        // 旧快照（打开窗口那刻，Window 是空）随后写缩放结论：几何不能被它盖回去
+        var stale = profile.Clone();
+        Assert.Null(stale.Window);
+        store.Update(stale.Id, p =>
+        {
+            p.LearnedScalePercent = 150;
+            p.LearnedScaleBand = 57;
+        });
+
+        var loaded = store.Load()[0];
+        Assert.Equal(150, loaded.LearnedScalePercent);
+        Assert.Equal(57, loaded.LearnedScaleBand);
+        Assert.NotNull(loaded.Window);
+        Assert.Equal(1600, loaded.Window!.Width);
+        Assert.Equal(20, loaded.Window.Y);
+
+        // 卡片被删掉后 Update 不复活它
+        store.Delete(profile.Id);
+        store.Update(profile.Id, p => p.LearnedScalePercent = 175);
+        Assert.Empty(store.Load());
+    }
+
+    [Fact]
+    public void Window_Geometry_IsUsable_Is_Not_Persisted()
+    {
+        using var dir = new TempDir();
+        var store = new ConnectionStore(dir.Path);
+        var profile = Sample();
+        profile.Window = new WindowGeometry { X = 1, Y = 2, Width = 1280, Height = 800 };
+        store.Upsert(profile);
+
+        var json = File.ReadAllText(store.FilePath);
+        using var doc = System.Text.Json.JsonDocument.Parse(json);
+        var win = doc.RootElement[0].GetProperty("window");
+        var keys = win.EnumerateObject().Select(p => p.Name).ToArray();
+        // 只读计算属性不该落盘：几何对象只应该有 x/y/width/height/maximized 五个字段
+        Assert.Equal(new[] { "x", "y", "width", "height", "maximized" }, keys);
+        Assert.True(store.Load()[0].Window!.IsUsable);
+    }
+
     [Fact]
     public void Corrupt_File_Recovers_Empty_And_Creates_Backup()
     {

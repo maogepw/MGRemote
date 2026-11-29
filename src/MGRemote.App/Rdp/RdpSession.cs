@@ -135,14 +135,14 @@ public sealed class RdpSession : IDisposable
         // 整个 desktopScaleFactor 必须被忽略，mstsc 自己也只写这三档；实测 23.160.161.111 只认 100% 和 150%。
         int scale = forceScalePercent >= 100
             ? ScalePlanner.NearestStep(forceScalePercent) // 校准腿：这一腿必须是 100%，基准才可比
-            : profile.EffectiveScalePercent;
+            : profile.EffectiveScalePercent;              // 「跟随本机」已在 ConfiguredScalePercent 里解析成具体百分比
         SetScalePercent(scale);
         if (scale != 100)
         {
             string learned = profile.LearnedScalePercent >= 100 ? profile.LearnedScalePercent + "%"
                 : profile.LearnedScalePercent == ScalePlanner.ScaleIgnored ? "ignored" : "none";
             AppLog.Write("RDP_SCALE_NEGOTIATE",
-                $"card={profile.ScalePercent}% learned={learned} request={scale}% " + WriteScaleProperties(scale));
+                $"card={ScaleText(profile.ScalePercent)} learned={learned} request={scale}% " + WriteScaleProperties(scale));
         }
         else if (forceScalePercent >= 100)
         {
@@ -154,7 +154,7 @@ public sealed class RdpSession : IDisposable
             $"clip={profile.RedirectClipboard} drives={profile.RedirectDrives} printers={profile.RedirectPrinters} " +
             $"audio={profile.Audio} bitmap={profile.EnableBitmapCaching} autoreconnect={profile.AutoReconnect} " +
             $"nla={(profile.RequireNla?.ToString() ?? "auto")} cert={verifyCert} " +
-            $"scale={scale}% card={profile.ScalePercent}% res=fit " +
+            $"scale={scale}% card={ScaleText(profile.ScalePercent)} res=fit " +
             $"fullscreen={profile.FullScreenOnConnect}");
 
         // 分辨率：探针实测显式设置 DesktopWidth/Height 后连接正常推进，
@@ -196,6 +196,10 @@ public sealed class RdpSession : IDisposable
         Control.RestartStatusPolling();
         Control.Client.Connect();
     }
+
+    /// <summary>卡片缩放值的日志写法：0 表示「跟随本机」，写成 follow(本机 N%) 免得日志里是个 0 看不出含义。</summary>
+    public static string ScaleText(int cardPercent)
+        => cardPercent > 0 ? cardPercent + "%" : "follow(" + ScreenScale.SystemPercent + "%)";
 
     /// <summary>连接前（或会话保留的 Reconnect 之前）写缩放协商属性：DesktopScaleFactor 是百分比，
     /// 按 MS-RDPBCGR 2.2.1.3 一并写 DeviceScaleFactor（不是 100/140/180 时整个 desktopScaleFactor 会被

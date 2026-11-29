@@ -11,6 +11,14 @@ public static class ScalePlanner
     /// <summary>卡片记下的「这台服务器根本不按缩放出图」标记（0=还没探明，100 以上=探明生效的档位）。</summary>
     public const int ScaleIgnored = -1;
 
+    /// <summary>卡片上的 ScalePercent 取这个值 = 「跟随本机」（1Remote 同款：连接时按使用者电脑的显示缩放比
+    /// 自动取档，用户不用在卡片里选）。连接前 App 层把探测到的本机缩放比填进 ConnectionProfile.SystemScalePercent。</summary>
+    public const int ScaleFollowSystem = 0;
+
+    /// <summary>把任意来源（本机 DPI、旧 JSON、命令行）的缩放百分比夹进 100–500 的整数档。
+    /// 探测失败（0/负数）按 100% 处理，绝不把脏值协商出去。</summary>
+    public static int ClampPercent(int percent) => percent is >= 100 and <= 500 ? percent : percent > 500 ? 500 : 100;
+
     /// <summary>MS-RDPBCGR 2.2.1.3 认可的 DeviceScaleFactor 三档：写成别的值会让整个
     /// desktopScaleFactor 被服务器忽略，所以协商时要一并写这三档。</summary>
     public static readonly int[] DeviceScaleSteps = [100, 140, 180];
@@ -63,7 +71,8 @@ public static class ScalePlanner
         return bandScaled >= band100 + minGrowth;
     }
 
-    /// <summary>这张卡片连这一档之前，是不是该先按 100% 连一次把基准量下来。
+    /// <summary>这张卡片连这一档之前，是不是该先按 100% 连一次把基准量下来（configured 传解析后的
+    /// ConfiguredScalePercent，跟随本机时也已经是具体百分比）。
     /// 判某档缩放有没有生效，只能拿「同一台服务器 100% 时的底部横带高」比（11-29 真连实测：
     /// 100% 在 1330 宽控件上 37px、150% 在 1550 宽控件上 57px）；卡片里没有这个基准时，
     /// 连缩放档只能落回 RDP_SCALE_NO_BASELINE——用户看到的是「连 150% 什么也没变、也没说为什么」。

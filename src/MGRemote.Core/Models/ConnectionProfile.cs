@@ -33,7 +33,20 @@ public sealed class ConnectionProfile
     [JsonIgnore]
     public int? EffectiveHeight { get; set; }
     public bool FullScreenOnConnect { get; set; }
-    public int ScalePercent { get; set; } = 100;
+
+    /// <summary>卡片上配置的缩放比。0 = 跟随本机（默认，1Remote 同款：直接按使用者电脑的显示缩放比连接，
+    /// 用户不用选）；>=100 = 用户在「高级」页手工指定的固定档位。</summary>
+    public int ScalePercent { get; set; } = ScalePlanner.ScaleFollowSystem;
+
+    /// <summary>本机主屏缩放比（如 144DPI→150）。不落盘：由 App 层在连接前探测后填入，
+    /// 卡片里只存「跟随本机(0)」这个意图，换电脑/换显示器后自动跟着变。</summary>
+    [JsonIgnore]
+    public int SystemScalePercent { get; set; }
+
+    /// <summary>本次连接真正要协商的缩放比（不含「学到过」的修正）：跟随本机时取探测到的本机缩放比。</summary>
+    public int ConfiguredScalePercent =>
+        ScalePercent > 0 ? Math.Clamp(ScalePercent, 100, 500) : ScalePlanner.ClampPercent(SystemScalePercent);
+
     public bool SmartSizing { get; set; } = true;
 
     /// <summary>实测这台服务器对这张卡真正生效的缩放比（0=还没学过）。连接窗口会用像素带校验缩放是否
@@ -56,8 +69,11 @@ public sealed class ConnectionProfile
 
     public int LearnedScaleBand { get; set; }
 
-    /// <summary>本次连接实际协商用的缩放比：学到的优先，没学过用卡片配置值。</summary>
-    public int EffectiveScalePercent => ScalePlanner.EffectiveScale(ScalePercent, LearnedScalePercent);
+    /// <summary>本次连接实际协商用的缩放比。跟随本机时恒取本机缩放比——「学到过的档位」不能盖过它，
+    /// 否则换显示器/换电脑后卡片还按上次那台机器的结论协商；固定档位时才让学到的值优先。</summary>
+    public int EffectiveScalePercent => ScalePercent > 0
+        ? ScalePlanner.EffectiveScale(ConfiguredScalePercent, LearnedScalePercent)
+        : ConfiguredScalePercent;
 
     // 本地资源
     public bool RedirectClipboard { get; set; } = true;
@@ -103,6 +119,7 @@ public sealed class ConnectionProfile
             EffectiveHeight = EffectiveHeight,
             FullScreenOnConnect = FullScreenOnConnect,
             ScalePercent = ScalePercent,
+            SystemScalePercent = SystemScalePercent,
             SmartSizing = SmartSizing,
             LearnedScalePercent = LearnedScalePercent,
 

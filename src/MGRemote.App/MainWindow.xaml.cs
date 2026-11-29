@@ -37,12 +37,17 @@ public partial class MainWindow : Window
             // 记住该连接上次的窗口尺寸/位置，下次连接自动回到上次状态（用户要求）。
             // 事件在连接窗口线程触发，读写 _store 统一在 UI 线程做（与 OnConnStatus 同一约定）。
             if (geo is null) return;
+            // 退出程序（托盘菜单退出）时会先 CloseAll 再关主窗口：连接窗口收尾时 Dispatcher
+            // 可能已经在关停，Invoke 会抛 TaskCanceledException 把关闭流程搅黄。
+            if (Dispatcher.HasShutdownStarted || Dispatcher.HasShutdownFinished) return;
             Dispatcher.Invoke(() =>
             {
-                var p = _store.Load().Find(x => x.Id == id);
-                if (p is null) return;
-                p.Window = geo;
-                _store.Upsert(p);
+                var saved = _store.Update(id, p => p.Window = geo).Find(x => x.Id == id);
+                // 内存里的卡片也要跟着换：卡片列表是 RefreshList 那一刻的快照，ConnectTo 直接把
+                // item.Profile 交给连接窗口。只写盘不同步这里，下次连接读到的还是旧几何（实测：
+                // 12:47 存下 1777 宽，13 秒后重连又回到 2105 宽）。
+                var item = ConnectionsList.Items.OfType<ConnectionItem>().FirstOrDefault(i => i.Profile.Id == id);
+                if (item is not null && saved is not null) item.Profile = saved;
                 AppLog.Write("GEOMETRY_PERSISTED", $"{id} {geo.Width}x{geo.Height}@{geo.X},{geo.Y} max={geo.Maximized}");
             });
         };

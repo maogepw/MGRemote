@@ -4,7 +4,7 @@
 
 - **MGRemote.App**（WPF）：MainWindow/ConnectionEditorDialog/SettingsDialog 构成主界面；每个连接由 ConnectionWindowManager 创建一个独立 STA 线程，线程上跑 ConnectionForm（WinForms）+ RdpSession + AxRdpClient。用独立 STA 线程是为了让 mstscax ActiveX 与 WPF UI 线程解耦。
 - **MGRemote.Core**：纯数据/网络层。Models（ConnectionProfile / AppSettings / ProxyConfig / WindowGeometry / ScalePlanner）、Storage（ConnectionStore / SettingsStore / SecretProtector，DPAPI）、Net（ProxyResolver / ProxyUrl / ProxyBridge，本地 TCP 桥同时支持 HTTP CONNECT 与 SOCKS5 握手）。
-- **MGRemote.Core.Tests**：xUnit，覆盖代理桥、缩放策略、存储往返，30 个测试。
+- **MGRemote.Core.Tests**：xUnit，覆盖代理桥、缩放策略、存储往返，36 个测试。
 
 ## RDP 控件集成
 

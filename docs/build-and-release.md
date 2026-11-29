@@ -33,6 +33,13 @@ MGRemote.exe --ui-smoke --host HOST --port 3389 --user USER --pass PASS --resolu
 
 看到日志 UI_SMOKE_OK 即通过。窗口行为取证另需 MGREMOTE_CONN_DEBUG=1，见 docs/testing.md。`--resolution`、`--width`、`--height` 只被接受不生效，留着是为了旧脚本能跑。
 
+## 发布产物与版本号
+
+- 版本号写在 `src/MGRemote.App/MGRemote.App.csproj` 的 `<Version>`，会带进 exe/dll 的 FileVersion/ProductVersion。
+- 发布目录：`publish/MGRemote-win-x64`（自包含，xcopy 即用，目录约 161 MB / 259 个文件）。
+- 绿色版 zip：把发布目录打包成 `MGRemote-v{版本}-win-x64.zip`，解压即可运行，不需要安装、不写注册表（用户数据仍在 `%APPDATA%/MGRemote`）。
+- 当前版本：v0.1.1（2026-11-29）；上一版 v0.1.0。
+
 ## 仓库打包
 
 tools/pack-repo.ps1 生成一份仅含源码/文档/必需脚本的干净副本（排除 publish/、bin/、obj/），用于交付或归档。

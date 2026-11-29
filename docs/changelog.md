@@ -1,6 +1,30 @@
 # 变更记录
 
-## 0.1.1（2026-11-29）仓库整理
+## 0.1.1（2026-11-29）
+
+- 首个对外发布版（自包含 win-x64 + 绿色版 zip）。相对 v0.1.0：画面缩放默认跟随本机显示缩放、缩放档位缺 100% 基准时自动校准、编辑器整理（缩放挪到「高级」页、代理页预填 7890）、连接窗口记住用户拖过的尺寸与位置（含最大化与跨屏夹取）。单元测试 30 → 36。
+
+### 连接窗口记住拖动后的尺寸与位置
+
+- **按连接保存/还原连接窗口几何（用户 m06264）**：卡片 `ConnectionProfile.Window`（`WindowGeometry{X,Y,Width,Height,Maximized}`）在用户**正常关闭**连接窗口时由 `ConnectionForm.CaptureGeometry()` 采集、`MainWindow` 的 `WindowClosed` 处理器落盘；下次 `ApplyInitialBounds()` 直接还原到同一尺寸同一位置，不再每次都从 1100x720 默认尺寸开始拖。
+- **修掉「刚记住的几何被旧值盖回去」**（11-29 13:44 实测：CAPTURED 2983x1916 → 4 秒后 RESTORE 2092x1480 旧值 → 再关闭把大窗口彻底覆盖）。两个来源：① `MainWindow.WindowClosed` 存盘后没有同步内存里的 `ConnectionItem.Profile`，下次 `ConnectTo` 打开的还是开机时的旧快照；② `ConnectionForm.SaveLearnedScale()` 用整条 `_profile` 走 `ConnectionStore.Upsert`，缩放校验一完成就把磁盘上的新几何按旧值整条替换。改法：新增 `ConnectionStore.Update(id, Action<ConnectionProfile>)`（Load → 找 id → 只改目标字段 → 写回），几何与「学到的缩放」都改走它；`WindowClosed` 里把 Update 返回的那份赋回 `ConnectionItem.Profile`。
+- **最大化不再污染正常边界**：`CaptureGeometry()` 原先把 `GetWindowRect` 的结果无条件覆盖 `RestoreBounds`，最大化关闭后存下去的是最大化矩形，下次「还原」得到一个跟屏幕等大的普通窗。现在最大化态保留 `RestoreBounds`，只额外记 `Maximized=true`。
+- **还原时的两道闸**：`OnSomeScreen` 由「屏矩形是否包含左上角点」改为「标签条与任一屏的矩形交集 ≥120px 宽、≥半个标签条高」（用户把窗口往左拖出屏幕一点时 x=-180，旧判据会整条几何判废、退回默认尺寸）；新增 `FitOnScreen`，按标签条交集面积最大的那块屏的工作区把宽高、位置、底边夹进可用范围（5000x3000 的卡片实测还原成 3840x1988，而不是退回 1100x720）。
+- **`WindowGeometry.IsUsable` 不再落盘**：它是只读计算属性，System.Text.Json 默认会把它写进 connections.json（出现 `"isUsable": true`），加 `[JsonIgnore]` 清掉。
+- **单元测试 34 → 36**：新增「Update 只改目标字段、不覆盖刚写入的几何（含删卡后不复活）」与「WindowGeometry.IsUsable 不写进 JSON」。门禁：`dotnet build MGRemote.sln -c Release` 0 错误、`dotnet test` 36/36。
+- **真连验收（23.238.50.164:33890，探针 artifacts/geofix/run-geo5.ps1，输出 q5.out.txt）**：S1 1200x900@1000,200 起 → 拖右边+160/底边+90/标题+70,40 → 1360x982@1070,240 → 关闭后 json 记同一值；S2 重开精确还原 1360x982@1070,240，最大化后关闭 json 仍是 1360x982@1070,240 + `maximized:true`；S3 重开直接最大化，`GetWindowPlacement.normal` 仍是 1070,240 1360x982；S4 卡片写 5000x3000@200,100 重开被夹成 3840x1988@200,100。
+
+### 画面缩放比例跟随本机 + 编辑器整理
+
+- **画面缩放比例默认跟随本机显示缩放（对齐 1Remote，用户 m05904）**：之前每张卡要自己选档位，rk 主机上表现为「连上去比例不对」。现在 `ConnectionProfile.ScalePercent` 默认 `ScalePlanner.ScaleFollowSystem = 0` 表示跟随本机；连接前 `ConnectionForm.StartConnect` 用新增的 `src/MGRemote.App/Services/ScreenScale.cs` 探测主屏 DPI 填进 `SystemScalePercent`（`[JsonIgnore]`，不落盘），`ConfiguredScalePercent` 再夹进 100–500。1Remote 对照：`AxMsRdpClient09Host.xaml.cs:538` `_primaryScaleFactor = ScreenInfoEx.GetPrimaryScreenScaleFactor()`、`:547` 写 DesktopScaleFactor、`:549` DeviceScaleFactor 恒 100。
+- **跟随本机时不再把结论写回卡片**：`ConnectionForm.DecideScaleOutcome` 里 `bool follow = _profile.ScalePercent <= 0;` 为真时 growth 分支不写 `LearnedScalePercent`/`LearnedScaleBand`；服务器不按本机比例出图时只打 `RDP_SCALE_FOLLOW_UNSUPPORTED` 并提示「本机缩放 N% 这台服务器不按它出图，画面按 100% 显示」，不抬档、不写 `ScaleIgnored` —— 换显示器后旧机器的结论不能盖过本机值。
+- **缩放档位没有 100% 基准时自动校准（原 docs/known-issues.md 的待产品决定项，已实现）**：`ScalePlanner.NeedsBaselineFirst` 为真时 `StartConnect` 先按 100% 连一腿量基准（`RDP_SCALE_CALIBRATE_FIRST`），量到后 `ContinueAfterCalibrate` 断开、等 `CalibSettleMs`（默认 8000ms，`MGREMOTE_CALIB_SETTLE_MS` 可覆盖）再按用户要的档位重连。等这么久的理由：远端会把刚断开的用户会话保留一会儿，1 秒内重连 150% 复用到还热着的会话、DPI 沿用 100%（横带 37px，会判成「这档被丢」），隔 40 秒再连才 57px。`_calibTried` 保证一条会话只自动校准一次。
+- **编辑器改版**：缩放下拉从「显示」页挪到「高级」页底部（标题「画面缩放比例（元素缩放，1Remote 同款：默认跟随本机显示缩放）」，首项「跟随本机（推荐）」对应 `ScalePercent = 0`，其余 100/125/150/175/200% 对应 `100 + 25*(index-1)`）。「显示」页只剩分辨率（自适应窗口尺寸）+ 全屏/拉伸复选 + 一句「缩放比默认跟随本机显示缩放（在「高级」页可改）」。
+- **代理页预填本机 Clash 混合端口**：`ConnectionEditorDialog.xaml.cs` 新增 `DefaultProxyHost = "127.0.0.1"` / `DefaultProxyPort = "7890"`，只在卡片本身没填过地址时预填，已有配置照原样显示；模式仍默认「继承全局设置」，改成 HTTP CONNECT / SOCKS5 就能直接用。同时修掉底部提示文案缺 `Grid.ColumnSpan="2"` 被 104px 标签列裁成「示例：clash 混合端」的问题（`ConnectionEditorDialog.xaml:250-253`）。
+- **单元测试 30 → 34**：`tests/MGRemote.Core.Tests/ScalePlannerTests.cs` 新增 4 例（跟随本机忽略已学到档位 / 卡片固定档位优先于本机 / 克隆与 JSON 不持久化本机值 / ClampPercent 只认 100–500）。门禁：`dotnet build MGRemote.sln -c Release` 0 错误 0 警告、`dotnet test` 34/34。
+- **真连验收（23.238.50.164:33890，150% 跟随本机，卡 0 `scalePercent=0`）**：`artifacts/rkfix/run-follow.ps1 -Tag f1` → 连接 1352x1002 横带 59、拖宽到 1652x1002 横带仍 59、拖回 1712x1002 仍 59（`RDP_SCALE_MEASURE scale=150% band=57 band100=37`、`RDP_SCALE_OK`，拖边全程 `CONN_DYNRES_OK`）；截图上壁纸铺满、图标 5 列密排、任务栏贴底，与用户提供的 1Remote 证据图形态一致，「比例不对」不再复现。同日 14 态回归（失焦/回焦/最大化/还原）横带恒 59、标签条像素全等，标题栏无异常色带。
+
+### 仓库整理（0.1.0 发布后的整理）
 
 - **凭据不再明文入库**：`src/MGRemote.App/App.xaml.cs:149` 原先把内置测试机口令写成字面量（`o.Pass ??= "…"`），现改为 `o.Pass ??= Environment.GetEnvironmentVariable("MGREMOTE_SMOKE_PASS");` —— 没给 `--pass` 也没设环境变量时口令为空、登录自己失败，而不是把口令带进仓库。单元测试里的样本口令统一换成 `test-password-123`（`tests/MGRemote.Core.Tests/StorageTests.cs:25/48/58/194-196`），断言仍然是「DPAPI 后 JSON 里不含明文」。
 - **文档口径对齐源码**：测试实数是 **30/30**（原文档多处写 28/28），已改 `AGENTS.md:6`、`docs/architecture.md:7`、`docs/testing.md:5`、`README.md:39`、`PROGRESS.md:27`。

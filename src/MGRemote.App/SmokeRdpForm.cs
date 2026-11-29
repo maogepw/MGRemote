@@ -92,6 +92,7 @@ public sealed class SmokeRdpForm : Form
         _connectStarted = true;
         try
         {
+            _profile.SystemScalePercent = Services.ScreenScale.SystemPercent; // 跟随本机（缩放比 0）时也要有值可协商
             _session.Apply(_profile);
             _session.Connect();
             AppLog.Write("RDP_CONNECT_CALLED", $"ok client={_session.Control.ClientSize.Width}x{_session.Control.ClientSize.Height}");

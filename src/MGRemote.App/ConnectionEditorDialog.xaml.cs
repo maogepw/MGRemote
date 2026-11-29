@@ -15,6 +15,10 @@ public partial class ConnectionEditorDialog : Window
 {
     private readonly ConnectionProfile _editing;
 
+    /// <summary>新建卡片时预填的代理端点（本机 Clash 混合端口，HTTP 与 SOCKS5 通用）。</summary>
+    private const string DefaultProxyHost = "127.0.0.1";
+    private const string DefaultProxyPort = "7890";
+
     public ConnectionProfile Result { get; private set; }
 
     public ConnectionEditorDialog(ConnectionProfile? profile)
@@ -36,6 +40,8 @@ public partial class ConnectionEditorDialog : Window
         TxtPass.Password = p.Password;
 
         CmbScale.SelectedIndex = ScaleIndex(p.ScalePercent);
+        LblScaleDetail.Text =
+            $"说明：远端元素按这个比例出图（服务端缩放，登录完成后生效；改窗口尺寸时保持同一比例）。本机当前 {ScreenScale.SystemPercent}%。";
         ChkFullScreen.IsChecked = p.FullScreenOnConnect;
         ChkSmartSizing.IsChecked = p.SmartSizing;
 
@@ -45,8 +51,10 @@ public partial class ConnectionEditorDialog : Window
         CmbAudio.SelectedIndex = (int)p.Audio;
 
         CmbProxyMode.SelectedIndex = (int)p.ProxyMode;
-        TxtProxyHost.Text = p.Proxy.Host;
-        TxtProxyPort.Text = p.Proxy.Port.ToString();
+        // 代理地址/端口默认填本机 Clash 混合端口：新建卡片时省一次输入，用户要别的地址改掉即可
+        // （只在卡片自身没填过时预填，已有配置一律照原样显示）。
+        TxtProxyHost.Text = string.IsNullOrWhiteSpace(p.Proxy.Host) ? DefaultProxyHost : p.Proxy.Host;
+        TxtProxyPort.Text = p.Proxy.Port > 0 ? p.Proxy.Port.ToString() : DefaultProxyPort;
         TxtProxyUser.Text = p.Proxy.User ?? "";
         TxtProxyPass.Password = p.Proxy.Password ?? "";
         UpdateProxyEnabled();
@@ -74,7 +82,10 @@ public partial class ConnectionEditorDialog : Window
         }
         p.Port = port;
 
-        p.ScalePercent = 100 + 25 * Math.Max(0, CmbScale.SelectedIndex);
+        // 下拉第 0 项是「跟随本机」（存 0，连接时按使用者电脑的显示缩放比取档）；其余是固定档位。
+        // 固定档位要先把本机缩放比填进 SystemScalePercent，否则 ConfiguredScalePercent 解析不出值。
+        p.ScalePercent = CmbScale.SelectedIndex <= 0 ? ScalePlanner.ScaleFollowSystem : 100 + 25 * (CmbScale.SelectedIndex - 1);
+        p.SystemScalePercent = ScreenScale.SystemPercent;
         // 用户手改过这张卡（含缩放比/全屏/智能缩放），之前学到的「这台服务器只认 150%」不再作准，清掉重学。
         p.LearnedScalePercent = 0;
         p.LearnedScaleBand = 0;
@@ -98,6 +109,11 @@ public partial class ConnectionEditorDialog : Window
             }
             p.Proxy.Port = pport;
         }
+        else if (p.Proxy.Port <= 0 && int.TryParse(TxtProxyPort.Text.Trim(), out int dport) && dport is >= 1 and <= 65535)
+        {
+            // 继承/直连也把预填的端口存下来：以后在这张卡上改成 HTTP/SOCKS5 时端口已经在，不用再填。
+            p.Proxy.Port = dport;
+        }
 
         p.RequireNla = CmbNla.SelectedIndex switch { 1 => true, 2 => false, _ => (bool?)null };
         p.VerifyServerCertificate = ChkVerifyCert.IsChecked == true;
@@ -115,8 +131,10 @@ public partial class ConnectionEditorDialog : Window
         AppLog.Write("UI_EDITOR_INVALID", message);
     }
 
-    /// <summary>缩放百分比 → 下拉项索引（列表为 100/125/150/175/200）；非法值按 100%。</summary>
-    private static int ScaleIndex(int percent) => Math.Clamp((percent - 100) / 25, 0, 4);
+    /// <summary>缩放百分比 → 下拉项索引（0=跟随本机，1..5=100/125/150/175/200）。0/负数一律算「跟随本机」，
+    /// 其余按 25% 就近归到固定档。</summary>
+    private static int ScaleIndex(int percent)
+        => percent <= 0 ? 0 : 1 + Math.Clamp((percent - 100) / 25, 0, 4);
 
     private void CmbProxyMode_SelectionChanged(object sender, WControls.SelectionChangedEventArgs e)
     {

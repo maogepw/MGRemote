@@ -15,7 +15,10 @@ public sealed class WindowGeometry
     public int Height { get; set; }
     public bool Maximized { get; set; }
 
-    /// <summary>明显不合理的尺寸（窗口没正常显示过）不接受，避免下次打开成 0×0。</summary>
+    /// <summary>明显不合理的尺寸（窗口没正常显示过）不接受，避免下次打开成 0×0。
+    /// [JsonIgnore]：这是算出来的判断，不是数据；不忽略就会在 connections.json 里写一行
+    /// "isUsable": true（System.Text.Json 默认写出只读属性）。</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
     public bool IsUsable => Width >= 320 && Height >= 200;
 
     public WindowGeometry Clone() => new()

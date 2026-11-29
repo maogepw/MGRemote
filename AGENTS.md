@@ -3,7 +3,7 @@
 ## 项目约定
 
 - 目标框架 net8.0-windows，WPF + WinForms 互操作；RDP 走 mstscax ActiveX（libs/MSTSCLib.dll）。
-- 每次改动后必须 `dotnet build MGRemote.sln -c Release`（0 错误）和 `dotnet test tests/MGRemote.Core.Tests -c Release`（30/30）。
+- 每次改动后必须 `dotnet build MGRemote.sln -c Release`（0 错误）和 `dotnet test tests/MGRemote.Core.Tests -c Release`（36/36）。
 - 连接窗口几何改动必须用 MGREMOTE_CONN_DEBUG=1 的 --ui-smoke 取证；回归矩阵与探针变量见 docs/testing.md。
 - 发布前确认无 MGRemote.exe 运行；发布目录 publish/MGRemote-win-x64 重新 publish 后再跑一遍发布版 smoke。
 - ui-smoke 会改写 %APPDATA%/MGRemote/connections.json 的 ui-smoke-test 卡片；收尾务必从备份恢复。
