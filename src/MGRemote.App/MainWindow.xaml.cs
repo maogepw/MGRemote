@@ -65,10 +65,10 @@ public partial class MainWindow : Window
 
     private void InitTray()
     {
-        var icon = CreateAppIcon();
-        Icon = Imaging.CreateBitmapSourceFromHBitmap(
-            CreateAppBitmap().GetHbitmap(), IntPtr.Zero, Int32Rect.Empty,
-            System.Windows.Media.Imaging.BitmapSizeOptions.FromEmptyOptions());
+        // 图标统一走 AppIcon（Assets/MGRemote.ico）：exe 资源图标、WPF 窗口图标、托盘、
+        // 连接窗口 Form.Icon 用的是同一份素材，任务栏/Alt+Tab/托盘三处显示一致。
+        Icon = AppIcon.WindowIcon;
+        var icon = AppIcon.WinForms;
 
         _tray = new WinForms.NotifyIcon
         {
@@ -84,26 +84,6 @@ public partial class MainWindow : Window
         _tray.DoubleClick += (_, _) => ShowFromTray();
     }
 
-    private static System.Drawing.Bitmap CreateAppBitmap()
-    {
-        var bmp = new System.Drawing.Bitmap(32, 32);
-        using (var g = System.Drawing.Graphics.FromImage(bmp))
-        {
-            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-            g.Clear(System.Drawing.Color.Transparent);
-            using var bg = new System.Drawing.SolidBrush(System.Drawing.Color.FromArgb(47, 129, 247));
-            g.FillRectangle(bg, 2, 2, 28, 28);
-            using var fg = new System.Drawing.SolidBrush(System.Drawing.Color.White);
-            g.DrawString("M", new System.Drawing.Font("Segoe UI", 16, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Pixel), fg, 7, 6);
-        }
-        return bmp;
-    }
-
-    private static System.Drawing.Icon CreateAppIcon()
-    {
-        using var bmp = CreateAppBitmap();
-        return (System.Drawing.Icon)System.Drawing.Icon.FromHandle(bmp.GetHicon()).Clone();
-    }
 
     private void ShowFromTray()
     {

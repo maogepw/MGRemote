@@ -7,6 +7,7 @@
         xmlns:local="clr-namespace:MGRemote.App"
         mc:Ignorable="d"
         Title="MGRemote" Height="620" Width="1060"
+        Icon="/Assets/MGRemote.png"
         WindowStartupLocation="CenterScreen"
         WindowStyle="None"
         PreviewKeyDown="Window_PreviewKeyDown">
@@ -41,10 +42,10 @@
                 <Grid>
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" Margin="10,0,0,0"
                                 shell:WindowChrome.IsHitTestVisibleInChrome="True">
-                        <Border Width="20" Height="20" CornerRadius="5" Background="{StaticResource Accent}">
-                            <TextBlock Text="M" Foreground="White" FontSize="12" FontWeight="Bold"
-                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Border>
+                        <!-- 标题栏应用图标：与 exe 图标同一张素材（Assets/MGRemote.png） -->
+                        <Image Width="20" Height="20" Source="/Assets/MGRemote.png"
+                               RenderOptions.BitmapScalingMode="HighQuality"
+                               SnapsToDevicePixels="True"/>
                         <TextBlock Text="MGRemote" Margin="8,0,0,0" VerticalAlignment="Center"
                                    FontSize="12" Foreground="{StaticResource Text1}"/>
                     </StackPanel>

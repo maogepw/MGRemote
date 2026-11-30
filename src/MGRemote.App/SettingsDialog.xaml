@@ -5,6 +5,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d"
         Title="设置" Height="430" Width="500"
+        Icon="/Assets/MGRemote.png"
         Background="{StaticResource Bg}"
         WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
         ShowInTaskbar="False" TextOptions.TextFormattingMode="Display"

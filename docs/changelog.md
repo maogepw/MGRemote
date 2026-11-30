@@ -1,5 +1,19 @@
 # 变更记录
 
+## 0.1.2（2026-11-30）
+
+- **应用图标（用户 m06832）**：换成猫帽男孩头像，从 exe 资源到托盘、任务栏、三个窗口标题栏、连接标签条全部统一走一份素材。
+  - 素材原始附件标的是 png、实际是 **WEBP**（RIFF 容器）；GDI+/PowerShell 的 `Bitmap.FromFile` 读 webp 会报「内存不足」（GDI+ 不支持 webp），所以生成脚本走 Python 3.13 + Pillow 13（`C:\Program Files\Python313\python.exe`）。
+  - 关键坑：源图**全透明像素的 RGB 是紫色杂值**（如 `(120,82,131)`），直接缩放会把紫边渗进图标轮廓。生成时先把 `alpha==0` 处的 RGB 抹成白（`clean[zero, 0:3] = 255`），再 `alpha_composite` 到 1024 圆角蓝渐变底（`(92,160,255)→(32,92,222)`，圆角 `0.225 * size`）。
+  - 两套裁切：**big**（`head_crop(0.78, 0.02)` + `pad 0.085`）给 ≥40px 用，含猫帽+脸+肩；**small**（`head_crop(0.70, -0.02)` + `pad 0.04`）给 ≤32px 用，头像贴满去掉白肩，16/24/32 下猫脸仍可辨。
+  - ICO 10 帧（16/20/24/32/40/48/64/96/128/256，共 131507 B）。**Pillow 写多帧 ico 必须先 save 256 那帧并显式传 `sizes=[(s,s) for s in sizes]`**，否则只落单帧（第一版 900 字节）。
+  - 生成脚本 `artifacts/icon/build6.py`；产物 `src/MGRemote.App/Assets/MGRemote.ico`（131507 B）与 `Assets/MGRemote.png`（67743 B，256x256）。
+  - 工程接入：`MGRemote.App.csproj` 加 `<ApplicationIcon>Assets\MGRemote.ico</ApplicationIcon>` 与两条 `<Resource Include>`（该文件是 CRLF，改的时候保 `\r\n`）。新增 `Services/AppIcon.cs` 作为唯一入口：`WinForms`（`Application.GetResourceStream` → `new Drawing.Icon` → `Clone` 缓存）、`Png`（`BitmapImage` + `OnLoad` + `Freeze`）、`WindowIcon`（`IconBitmapDecoder` 挑 `>=32 && <best.PixelWidth` 的帧，异常退回 Png）、`Small(int)`（`new Drawing.Icon(stream, size, size).ToBitmap()`，给 WinForms 标签条）。**WPF 与 WinForms 都有 `Application` 类，CS0104 冲突必须用 `using WpfApp = System.Windows.Application;` 别名。**
+  - 各处落点：`MainWindow` 托盘 `Icon = AppIcon.WindowIcon`（删掉原来手绘的 32x32 蓝底 "M" 的 `CreateAppBitmap`/`CreateAppIcon`）；三个 WPF 窗口 XAML 加 `Icon="/Assets/MGRemote.png"`；`MainWindow.xaml` 自绘标题栏左上那个 20x20 蓝底圆角 "M" 换成 `<Image Source="/Assets/MGRemote.png">`；`ConnectionForm` 与 `SmokeRdpForm` 加 `Icon = AppIcon.WinForms`。
+  - 连接标签条原来用 `Segoe MDL2 Assets` 的 `\uE7F8` 显示器字形当连接图标，改成 16x16 的 `AppIcon.Small(16)`。两个 WinForms 坑：① `Label.AutoSize` 默认 true 会按空文本把宽度算成 0、图标被裁没，必须 `AutoSize = false; Size = new Size(16,16)`；② `LayoutStrip/LayoutTab` 里 `c.GetPreferredSize()` 对带 Image 的 Label 返回 0，要特判 `c is Label { Image: not null }`（`Control` 没有 `Image` 属性，直接写 `c.Image` 报 CS1061）。
+  - 取证：exe 资源（`ExtractAssociatedIcon` → 32x32 放大 256 确认猫脸清晰）、主窗口标题栏 + 任务栏、托盘溢出面板、连接窗口标签条 16px、编辑器对话框标题栏、设置对话框标题栏，六处全部生效。build 0 错误 / test 36/36。
+  - 截图工具链：`artifacts/icon/cap.py`（Pillow `ImageGrab` + `EnumWindows` 找窗 + `PostMessage(WM_CLOSE)` 优雅收场）。PowerShell 版反复报 `FromImage: 值不能为 null`（`New-Object Drawing.Bitmap` 在某些作用域返回 null），换 PIL 后稳定。
+
 ## 0.1.1（2026-11-29）
 
 - 首个对外发布版（自包含 win-x64 + 绿色版 zip）。相对 v0.1.0：画面缩放默认跟随本机显示缩放、缩放档位缺 100% 基准时自动校准、编辑器整理（缩放挪到「高级」页、代理页预填 7890）、连接窗口记住用户拖过的尺寸与位置（含最大化与跨屏夹取）。单元测试 30 → 36。

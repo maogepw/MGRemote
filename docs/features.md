@@ -32,6 +32,13 @@
 - 会话内跟随窗口改分辨率（`UpdateSessionDisplaySettings`）按 1Remote 的口径传参数：`(w, h, w, h, 0, 缩放百分比, 100)` —— 缩放因子是**百分数**（150 而非 0x00018000），DeviceScaleFactor 恒 100。传 16.16 定点或让 device 跟着档位走，服务器会把元素缩放丢掉，表现为「连上时是 150%，拖一下窗口就变回 100%」。
 - 代理：直连、HTTP CONNECT、SOCKS5 或继承全局设置；进程内本地 TCP 桥负责转发，RDP 仍走原生控件。
 
+## 应用图标
+
+- 图标是统一的猫帽男孩头像，一份素材覆盖全部出口：exe 资源图标（资源管理器/任务栏固定）、主窗口标题栏左上 20x20、任务栏分组图标、托盘（含溢出面板）、三个 WPF 窗口（主界面 / 连接编辑器 / 设置）的标题栏、连接窗口标签条左侧 16x16、`SmokeRdpForm`。
+- 素材在 `src/MGRemote.App/Assets/MGRemote.ico`（10 帧：16/20/24/32/40/48/64/96/128/256）与 `Assets/MGRemote.png`（256x256，WPF 用）。`MGRemote.App.csproj` 用 `<ApplicationIcon>` 写进 PE 资源，两条 `<Resource Include>` 打进程序集资源。
+- 运行期统一走 `Services/AppIcon.cs`：`WinForms`（`Form.Icon`）、`WindowIcon`（托盘，从 ico 里挑 ≥32 的最大帧）、`Png`（WPF，`BitmapImage` 已 `Freeze`）、`Small(n)`（WinForms 标签条用的 n×n Bitmap）。不要再在各处自己 `new Icon(...)` 或画位图。
+- 生成脚本 `artifacts/icon/build6.py`（Python + Pillow）。两条必须守住的细节：源图透明处的 RGB 是杂色，缩放前要把 `alpha==0` 的像素 RGB 抹白再合成，否则轮廓渗紫边；ICO 多帧要显式传 `sizes` 列表并保存 256 那帧，否则 Pillow 只写单帧。
+
 ## 验收模式
 
 - `--smoke`：无界面直连截图；`--ui-smoke`：走真实主界面+连接窗口，可配 `--host --port --user --pass --proxy --scale --screenshot --exit-after`（`--resolution`、`--width`、`--height` 仍接受但一律忽略）。配合 MGREMOTE_CONN_DEBUG 加 7 个探针变量（MGREMOTE_CONN_DRAG_SEQ / _DRAG_DX / _DRAG_AGAIN / _SHRINK_H / _MAXIMIZE / _MOVE / _CLICK_CAPTION）做窗口行为取证。详见 docs/testing.md。

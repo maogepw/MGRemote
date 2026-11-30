@@ -11,7 +11,15 @@
     </Reference>
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- 应用图标：Assets/MGRemote.ico 进 exe 的 Win32 资源图标（资源管理器/任务栏/快捷方式），
+         同时作为 XAML Resource 供窗口与任务栏图标在运行期加载；MGRemote.png 用于标题栏小图标。 -->
+    <Resource Include="Assets\MGRemote.ico" />
+    <Resource Include="Assets\MGRemote.png" />
+  </ItemGroup>
+
   <PropertyGroup>
+    <ApplicationIcon>Assets\MGRemote.ico</ApplicationIcon>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net8.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
@@ -20,7 +28,7 @@
     <UseWindowsForms>true</UseWindowsForms>
     <AssemblyName>MGRemote</AssemblyName>
     <RootNamespace>MGRemote.App</RootNamespace>
-    <Version>0.1.1</Version>
+    <Version>0.1.2</Version>
   </PropertyGroup>
 
 </Project>

@@ -142,6 +142,8 @@ public sealed class ConnectionForm : Form
         ConnectionId = profile.Id;
 
         Text = $"{profile.Name} - {profile.Host}:{profile.Port}";
+        // 任务栏/Alt+Tab 用 exe 图标同一份素材（AppIcon 读 Assets/MGRemote.ico）
+        Icon = AppIcon.WinForms;
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.Manual;
         // 初始尺寸/位置：有上次保存的窗口状态就按它还原（用户要求：上次用自适应尺寸开过一次，
@@ -153,8 +155,13 @@ public sealed class ConnectionForm : Form
         _nameLabel = MakeStripLabel(profile.Name, 10.5f, true, Color.White);
         _statusLabel = MakeStripLabel(StatusConnectingText, 9f, false, Color.FromArgb(225, 235, 250));
         _tab = new Panel { BackColor = TabBlue, Height = StripHeight, Location = new System.Drawing.Point(0, 0) };
-        var iconLabel = MakeStripLabel("\uE7F8", 11f, false, Color.White); // Segoe MDL2 显示器图标
-        iconLabel.Font = new Font("Segoe MDL2 Assets", 11f);
+        // 标签条左侧应用图标：与 exe/任务栏同一套 ico 帧（取 16px 那一帧）。
+        // 原来是 Segoe MDL2 的显示器字形（\uE7F8），跟任务栏图标对不上。
+        var iconLabel = MakeStripLabel(string.Empty, 9f, false, Color.White);
+        iconLabel.AutoSize = false; // AutoSize 会按空文本把宽度算成 0，图标被裁没
+        iconLabel.Size = new System.Drawing.Size(16, 16);
+        iconLabel.Image = AppIcon.Small(16);
+        iconLabel.ImageAlign = ContentAlignment.MiddleCenter;
         _tab.Controls.AddRange([iconLabel, _nameLabel, _statusLabel]);
 
         var btnMore = MakeCaptionButton("\uE712", "更多");
@@ -1296,7 +1303,9 @@ public sealed class ConnectionForm : Form
         int x = 10;
         foreach (Control c in _tab.Controls)
         {
-            var sz = c.GetPreferredSize(System.Drawing.Size.Empty);
+            // Label.Image 不参与 GetPreferredSize（实测返回宽度 0，图标被压成看不到），
+            // 带图标的标签按固定 16px 方块排版，其余仍用首选尺寸。
+            var sz = c is Label { Image: not null } ? new System.Drawing.Size(16, 16) : c.GetPreferredSize(System.Drawing.Size.Empty);
             c.Size = sz;
             c.Location = new System.Drawing.Point(x, (StripHeight - sz.Height) / 2);
             x += sz.Width + (c == _nameLabel ? 10 : 6);

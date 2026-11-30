@@ -5,6 +5,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d"
         Title="连接编辑器" Height="520" Width="640"
+        Icon="/Assets/MGRemote.png"
         Background="{StaticResource Bg}"
         WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
         ShowInTaskbar="False" TextOptions.TextFormattingMode="Display"

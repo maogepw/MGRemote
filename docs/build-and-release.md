@@ -38,7 +38,8 @@ MGRemote.exe --ui-smoke --host HOST --port 3389 --user USER --pass PASS --resolu
 - 版本号写在 `src/MGRemote.App/MGRemote.App.csproj` 的 `<Version>`，会带进 exe/dll 的 FileVersion/ProductVersion。
 - 发布目录：`publish/MGRemote-win-x64`（自包含，xcopy 即用，目录约 161 MB / 259 个文件）。
 - 绿色版 zip：把发布目录打包成 `MGRemote-v{版本}-win-x64.zip`，解压即可运行，不需要安装、不写注册表（用户数据仍在 `%APPDATA%/MGRemote`）。
-- 当前版本：v0.1.1（2026-11-29）；上一版 v0.1.0。
+- 当前版本：**v0.1.2（2026-11-30）**；上一版 v0.1.1（2026-11-29）、v0.1.0（2026-11-28）。
+- v0.1.2 发布事实：`publish/MGRemote-win-x64` 自包含 467 个文件 / 169,396,082 B（161 MB）；绿色版 `MGRemote-v0.1.2-win-x64.zip`（70,800,838 B / 68 MB，放在桌面，解压即用）。发布版与 zip 解压出的 exe 都跑过 `--ui-smoke`：`UI_SMOKE_OK connected+disconnected` + `RDP_SCALE_MEASURE band=57 band100=37 → RDP_SCALE_OK`。
 
 ## 仓库打包
 

@@ -33,6 +33,7 @@ public sealed class SmokeRdpForm : Form
         _screenshotPath = screenshotPath;
         _exitAfterMs = Math.Max(1000, exitAfterMs);
         Text = "MGRemote Smoke RDP";
+        Icon = AppIcon.WinForms;
         StartPosition = FormStartPosition.Manual;
         Location = new System.Drawing.Point(80, 60);
         ClientSize = new System.Drawing.Size(1280, 800);
