@@ -36,8 +36,11 @@ WPF 主界面 + 独立 STA 线程 WinForms（`ConnectionForm`）承载 mstscax A
 
 ## 发布
 
+- **v0.1.3（2026-12-01）已发布**：`publish/MGRemote-win-x64`（自包含 win-x64，467 个文件 / 169,396,114 B）+ 绿色版 `MGRemote-v0.1.3-win-x64.zip`（70,800,877 B，桌面）；仓库打 tag `v0.1.3`，提交 `37d271e`。发布版冒烟 `UI_SMOKE_OK connected+disconnected`、`RDP_SCALE_MEASURE band=57 band100=37` → `RDP_SCALE_OK`；从 zip 解出来的 exe 同样跑通。版本号在 `src/MGRemote.App/MGRemote.App.csproj` 的 `<Version>`（= **0.1.3**）。
 - **v0.1.2（2026-11-30）已发布**：`publish/MGRemote-win-x64`（自包含 win-x64，467 个文件 / 169,396,082 B）+ 绿色版 `MGRemote-v0.1.2-win-x64.zip`（70,800,838 B，桌面）；仓库打 tag `v0.1.2`，提交 `f43e466`。发布版冒烟 `UI_SMOKE_OK connected+disconnected`、`RDP_SCALE_MEASURE band=57 band100=37` → `RDP_SCALE_OK`；从 zip 解出来的 exe 同样跑通。
-- v0.1.1（2026-11-29）已发布：`publish/MGRemote-win-x64`（自包含 win-x64，259 个文件 / 161 MB）+ 绿色版 `MGRemote-v0.1.1-win-x64.zip`（67 MB，解压即用）；仓库打 tag `v0.1.1`，上一版打 `v0.1.0`。发布版冒烟：`MGRemote.exe --ui-smoke` 走通 `UI_SMOKE_OK connected+disconnected`、`RDP_SCALE_MEASURE band=57 band100=37` → `RDP_SCALE_OK`，从 zip 解出来的 exe 同样跑通。版本号在 `src/MGRemote.App/MGRemote.App.csproj` 的 `<Version>`（= **0.1.2**，ProductVersion `0.1.2+commit`）。0.1.2 已重新 publish 并打包。
+- v0.1.1（2026-11-29）已发布：`publish/MGRemote-win-x64`（自包含 win-x64，259 个文件 / 161 MB）+ 绿色版 `MGRemote-v0.1.1-win-x64.zip`（67 MB，解压即用）；仓库打 tag `v0.1.1`，上一版打 `v0.1.0`。发布版冒烟：`MGRemote.exe --ui-smoke` 走通 `UI_SMOKE_OK connected+disconnected`、`RDP_SCALE_MEASURE band=57 band100=37` → `RDP_SCALE_OK`，从 zip 解出来的 exe 同样跑通。
+
+版本号唯一来源是 `src/MGRemote.App/MGRemote.App.csproj` 的 `<Version>`（当前 **0.1.3**，ProductVersion 形如 `0.1.3+commit`）。发布流程见 docs/build-and-release.md。
 
 ## 下一步
 
