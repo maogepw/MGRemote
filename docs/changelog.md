@@ -1,5 +1,17 @@
 # 变更记录
 
+## 0.1.3（2026-12-01）
+
+- **最小化→恢复闪黑（用户 m07441）**：最小化期间不再向服务器改分辨率。
+
+### 最小化态不再改分辨率（用户 m07441）
+
+- **现象**：窗口模式连远程桌面，最小化后点任务栏恢复，远端桌面会黑一下再恢复。
+- **根因（日志 + 逐帧取证）**：最小化时 Windows 把客户区报成 `237x5`，`Resize` 处理器照单全收 —— `LayoutStrip()` 把 RDP ActiveX 控件缩成 237x5，`RequestRefit()` 又真的向服务器发了 `UpdateSessionDisplaySettings(237,5)`。日志连续三行：`CONN_REFIT 1130x686 -> 237x5` → `RDP_DYNRES_FAIL 237x5 Error HRESULT E_FAIL` → 恢复时 `CONN_REFIT 1130x686 -> 1130x686`。控件表面被拆掉重建，恢复后要等服务器推来第一帧才有画面 —— 这段空白就是用户看到的「闪一下」。
+- **改法**：`src/MGRemote.App/ConnectionForm.cs` 加两道守卫。`Resize` 处理器在 `WindowState == Minimized` 时直接 return（连最大化按钮字形都不动）；`RequestRefit()` 入口同样 `skip_minimized` 短路，兜住其它路径（例如退出全屏时才最小化）也拿到退化客户区的情况。恢复时 Resize 会带真实尺寸再来一次，那时 `TargetSize()` 与 `_connectedSize` 相等，按原有的 `already` 分支静默返回，不会触发任何 refit。
+- **取证（干净探针 artifacts/minfix_probe9.py，150%，1130x686 区域 3 秒逐帧）**：修前 `UNIQ=6`，`before-01-0503ms dark=0.367 white=0.503`（半屏黑），日志里 237x5 的三行齐全；修后连续三轮 `UNIQ=1`（`z`/`y`/`final`），恢复后 3 秒内画面零变化，日志里一条 `CONN_REFIT` 都没有。build 0 错误 / test 36/36。
+- **探针本身的坑**：`MGREMOTE_CONN_DEBUG=1` 会让 `--ui-smoke` 去跑 `RunVisualProbe` 的脚本化拖边 → 全屏 → 退出全屏（见 `App.xaml.cs` 里 `DebugVisualChecks` 分支先于 `HoldOpen` 判定），整段脚本会自己造出黑帧，把最小化恢复的取证完全污染；干净取证只能设 `MGREMOTE_UI_SMOKE_HOLD=1`。另外 `PrintWindow` 对 mstscax 这个 ActiveX 子窗返回的是残缺内容（黑块），必须用屏幕抓取。
+
 ## 0.1.2（2026-11-30）
 
 - **应用图标（用户 m06832）**：换成猫帽男孩头像，从 exe 资源到托盘、任务栏、三个窗口标题栏、连接标签条全部统一走一份素材。

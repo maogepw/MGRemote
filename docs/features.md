@@ -16,6 +16,7 @@
 - 只保留自适应窗口（对齐 1Remote）。旧 connections.json 里的 CustomWidth/CustomHeight 保留为只读兼容字段，resolution=1 的旧卡片加载时自动迁移为自适应（见 ConnectionStore.Load）。
 - 自适应模式：窗口尺寸变化时会话分辨率跟随新客户区，不主动断开；全屏时画面铺满整块显示器，退出全屏精确回到原窗口尺寸。
 - 最大化时客户区等于显示器工作区（不盖任务栏）。
+- **最小化期间不改会话分辨率**（用户 m07441）：最小化瞬间 Windows 报给窗口的是退化客户区（12-01 实测 `237x5`），与用户真实窗口尺寸无关。`Resize` 处理器在 `WindowState == Minimized` 时直接返回，`RequestRefit()` 入口也有 `skip_minimized` 短路兜底 —— 否则程序会把这个假尺寸当意图，向服务器发 `UpdateSessionDisplaySettings(237,5)`，控件表面被拆掉重建，恢复后要等服务器第一帧，画面就黑一下。恢复时 Resize 带真实尺寸再来一次，此时 `TargetSize()` 与 `_connectedSize` 相等，走既有的 `already` 分支静默返回，不会触发 refit。
 - **按连接记住窗口几何**（用户 m06264）：用户拖过大小/位置、或进入最大化后**正常关闭**连接窗口，几何写回卡片的 `Window`（`WindowGeometry{X,Y,Width,Height,Maximized}`），下次连接直接还原，不用再拖。几个刻意的取舍：
   - 保存的是**还原后的正常边界**：最大化时 `CaptureGeometry` 不用 `GetWindowRect` 覆盖，保留 `RestoreBounds`，所以「最大化 → 关闭 → 下次连接还原成最大化」再点还原会回到用户原来的窗口大小，而不是一个跟屏幕等大的普通窗。
   - 全屏是临时状态，不进 `Window`。

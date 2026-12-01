@@ -17,6 +17,7 @@
 | 缩放跟随本机 + 编辑器整理（用户 m05904） | ✅ **11-29 真连验收通过**：画面缩放默认跟随本机显示缩放（1Remote 同款，`ScalePercent = 0` + `Services/ScreenScale.cs` 探测 DPI 填 `SystemScalePercent`），缩放下拉从「显示」页挪到「高级」页，代理页预填 `127.0.0.1 : 7890`。真连 150% 跟随本机：连接 1352x1002 横带 59 / 拖宽 1652x1002 仍 59 / 拖回 1712x1002 仍 59（`RDP_SCALE_MEASURE band=57 band100=37` → `RDP_SCALE_OK`，全程 `CONN_DYNRES_OK`），截图壁纸铺满、图标 5 列密排，与用户给的 1Remote 证据图同形态。build 0 错误 0 警告 / test 34/34。 |
 | 连接窗口记住拖动后的尺寸/位置（用户 m06264） | ✅ **11-29 真连验收过，待用户点验**：正常关闭连接窗口时把几何写回卡片 `Window`，下次连接直接还原。新增 `ConnectionStore.Update(id, mutate)` 只改目标字段（原来是整条 `Upsert` 旧快照，把 `MainWindow` 刚存下的几何和缩放校验学到的档位一起盖回去 —— 13:44 实测重现），`MainWindow.WindowClosed` 存完同步内存卡片；`CaptureGeometry` 最大化时保留 `RestoreBounds`（否则下次「还原」得到跟屏幕等大的普通窗）；还原前 `OnSomeScreen` 改判「标签条与任一屏交集 ≥120px 宽」+ 新增 `FitOnScreen` 按工作区夹取（5000x3000 卡片实测还原 3840x1988）。build 0 错误 / test 36/36；真连 4 阶段见 docs/changelog.md 0.1.1 条（几何小节）。 |
 | 应用图标（用户 m06832） | ✅ **11-30 完成，待用户点验**：猫帽男孩头像一份素材全覆盖 —— exe 资源（`ApplicationIcon`）、主窗口/编辑器/设置三个 WPF 窗口标题栏、任务栏分组、托盘（含溢出面板）、连接窗口标签条左侧 16x16、`SmokeRdpForm`。新增 `Services/AppIcon.cs` 统一出口（`WinForms` / `WindowIcon` / `Png` / `Small(n)`），删掉原来手绘的蓝底 "M" 位图。素材 `Assets/MGRemote.ico`（10 帧 16…256）+ `Assets/MGRemote.png`。build 0 错误 / test 36/36；六处截图取证见 docs/changelog.md 0.1.2 条。 |
+| 最小化→恢复闪黑（用户 m07441） | ✅ **12-01 修完，用户已点验通过**（「测试通过」）：根因是最小化瞬间 WinForms 的 `Resize` 带退化客户区 `237x5` 进来，程序当成用户意图的新尺寸，`RequestRefit()` 真的向服务器发了 `UpdateSessionDisplaySettings(237,5)`（日志 `CONN_REFIT 1130x686 -> 237x5` → `RDP_DYNRES_FAIL E_FAIL` → 恢复时 `1130x686 -> 1130x686`），控件表面重建、恢复后等服务器首帧 → 黑一下。改成最小化态两道守卫：`Resize` 里 `WindowState == Minimized` 直接 return，`RequestRefit()` 加 `skip_minimized` 短路。取证（干净探针 `artifacts/minfix_probe9.py`，150%，3 秒逐帧）：修前 `UNIQ=6` 且 `dark=0.367`，修后三轮均 `UNIQ=1`、日志零 `CONN_REFIT`。build 0 错误 / test 36/36；详见 docs/changelog.md 0.1.3 条。 |
 
 11-29 BUG-C 已被用户点验通过（「我这边测试通过」）。随后按用户要求做了一次仓库整理：清空远端 `github.com/maogepw/MGRemote` 并重传当前这版源码+文档（单一历史，旧 7 个提交不保留）；整理内容见 docs/changelog.md 的 0.1.1 条（明文口令改为环境变量、文档测试数 30/30、8 处失效文档引用重定向、`.gitignore` 重新忽略 `artifacts/`）。用户按「一个一个修、改完点验」的节奏逐个报远程桌面 bug。
 
@@ -40,7 +41,7 @@ WPF 主界面 + 独立 STA 线程 WinForms（`ConnectionForm`）承载 mstscax A
 
 ## 下一步
 
-1. BUG-1 / BUG-2 / BUG-3 / BUG-4 / BUG-5 / BUG-C、「缩放跟随本机 + 编辑器整理」、「连接窗口记住拖动后的尺寸/位置」已由用户点验通过；**应用图标（0.1.2）已完成、待用户点验**。v0.1.1 与 v0.1.2 均已重新 publish、打包 zip 并跑过发布版 smoke（见「发布」段）。
+1. BUG-1 / BUG-2 / BUG-3 / BUG-4 / BUG-5 / BUG-C、「缩放跟随本机 + 编辑器整理」、「连接窗口记住拖动后的尺寸/位置」已由用户点验通过；「应用图标」「最小化→恢复闪黑」均已由用户点验通过，其中**最小化→恢复闪黑作为 v0.1.3 打包发布**。v0.1.1 / v0.1.2 / v0.1.3 均已重新 publish、打包 zip 并跑过发布版 smoke（见「发布」段）。
 2. 卡片没有 100% 基准的拿法已定并实现：自动校准腿——`ScalePlanner.NeedsBaselineFirst` 为真时先按 100% 连一腿量基准，`ContinueAfterCalibrate` 断开等 `CalibSettleMs`（默认 8000ms，`MGREMOTE_CALIB_SETTLE_MS` 可覆盖）再按用户档位重连，`_calibTried` 保证一条会话只校准一次。详见 docs/known-issues.md 与 docs/changelog.md 的 0.1.1 条（自动校准腿）。
 3. 新增观察项：服务器上被强杀客户端留下的挂住会话，会让新连接整块黑画布且一帧不重绘（100% / 150% 都一样），只能等服务器放掉它或用别的客户端（mstsc）连一次。真连判据连续刷 `RDP_SCALE_WAIT_PAINT band=200` 二十轮时，先怀疑这个，不要去调缩放参数。
 

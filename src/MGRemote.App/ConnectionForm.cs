@@ -248,6 +248,13 @@ public sealed class ConnectionForm : Form
         Resize += (_, _) =>
         {
             if (WindowState is FormWindowState.Normal or FormWindowState.Maximized) _lastState = WindowState;
+            // 最小化时 Windows 报的是退化客户区（12-01 实测 237x5），不是用户意图的尺寸。以前这里照单全收：
+            // LayoutStrip 把 RDP ActiveX 缩成 237x5，RequestRefit 又真的向服务器发了
+            // UpdateSessionDisplaySettings(237,5)（日志 CONN_REFIT 1130x686 -> 237x5，紧随 RDP_DYNRES_FAIL E_FAIL）。
+            // 表面上被拆掉，恢复时改回原尺寸、服务器第一帧还没到 —— 画布黑一下再恢复，
+            // 就是用户报的「最小化后点任务栏回来闪一下」。最小化期间什么都不做，恢复时 Resize 会带真实尺寸再来一次，
+            // 那时 target 与 _connectedSize 相等，不会触发任何 refit。
+            if (WindowState == FormWindowState.Minimized) return;
             _btnMax.Text = WindowState == FormWindowState.Maximized ? "\uE923" : "\uE922";
             if (_fullscreen) return; // 真全屏时窗口是 1x1 残影：几何归 overlay 管，Resize 不参与（守卫各自内部已有，这里是显式短路）
             LayoutStrip(); // 先重算 RDP 控件区域，让客户端立刻按新区域绘制（消除「多出一条远程桌面边」）
@@ -2034,6 +2041,12 @@ public sealed class ConnectionForm : Form
     private void RequestRefit()
     {
         if (_userRequestedDisconnect || _reconnectPending) return;
+        if (WindowState == FormWindowState.Minimized)
+        {
+            // 最小化态没有可信的客户区（见 Resize 里的注释）：任何一条路径都别据此改分辨率。
+            if (LayoutDbg) AppLog.Write("CONN_REFIT_REQ", "skip_minimized");
+            return;
+        }
         if (_systemSizing)
         {
             if (LayoutDbg) AppLog.Write("CONN_REFIT_REQ", "skip_dragging sizing");
